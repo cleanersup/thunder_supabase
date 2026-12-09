@@ -3,6 +3,13 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.76.1';
 import * as Sentry from "npm:@sentry/deno";
 import { drawInitialsLogo } from "../_shared/pdfInitialsLogo.ts";
 
+/** jsPDF's built-in font throws on characters outside WinAnsi, which turns the download into an error page. */
+function installSafePdfText(doc: { text: (...args: any[]) => any }) {
+  const raw = doc.text.bind(doc);
+  const clean = (value: unknown) => String(value ?? "").replace(/[^\x09\x0A\x0D\x20-\x7E]/g, "");
+  doc.text = (text: unknown, ...rest: unknown[]) => raw(Array.isArray(text) ? text.map(clean) : clean(text), ...rest);
+}
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -43,6 +50,7 @@ async function generateCommercialProposalPDF(estimate: any, profile: any): Promi
   const jsPDF = (await import('https://esm.sh/jspdf@2.5.1')).default;
 
   const doc = new jsPDF();
+  installSafePdfText(doc);
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const margin = 20;
@@ -378,6 +386,7 @@ function formatDate(dateStr: string): string {
 async function generateEstimatePDF(estimate: any, profile: any): Promise<Uint8Array> {
   const jsPDF = (await import('https://esm.sh/jspdf@2.5.1')).default;
   const doc = new jsPDF({ unit: 'mm', format: 'letter' });
+  installSafePdfText(doc);
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const margin = 12;
@@ -797,7 +806,9 @@ serve(async (req: Request): Promise<Response> => {
         status: 200,
         headers: {
           'Content-Type': 'application/pdf',
-          'Content-Disposition': `inline; filename="${filename}"`,
+          'Content-Length': String(pdfBytes.byteLength),
+          'Content-Disposition': `attachment; filename="${filename}"`,
+          'X-Content-Type-Options': 'nosniff',
           ...corsHeaders,
         },
       });
