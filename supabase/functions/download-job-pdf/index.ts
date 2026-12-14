@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.76.1";
 import { formatDateOnlyLong } from "../_shared/formatDateOnly.ts";
 import { formatJobClock, jobFrequencyLabel, jobServiceLabel } from "../_shared/jobConfirmationCard.ts";
 import { drawInitialsLogo } from "../_shared/pdfInitialsLogo.ts";
+import { loadLogoForPdf } from "../_shared/pdfLogo.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,28 +11,6 @@ const corsHeaders = {
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-async function loadLogoForPdf(src: string | null | undefined): Promise<{ data: string; format: string } | null> {
-  if (!src) return null;
-  if (src.startsWith("data:image/png")) return { data: src, format: "PNG" };
-  if (src.startsWith("data:image/jpeg") || src.startsWith("data:image/jpg")) return { data: src, format: "JPEG" };
-  if (!src.startsWith("http")) return null;
-  try {
-    const res = await fetch(src);
-    if (!res.ok) return null;
-    const type = (res.headers.get("content-type") || "").toLowerCase();
-    const format = type.includes("png") ? "PNG" : type.includes("jpeg") || type.includes("jpg") ? "JPEG" : null;
-    if (!format) return null;
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    let binary = "";
-    for (let i = 0; i < bytes.length; i += 0x8000) {
-      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    }
-    return { data: `data:${format === "PNG" ? "image/png" : "image/jpeg"};base64,${btoa(binary)}`, format };
-  } catch {
-    return null;
-  }
-}
 
 function formatSheetPhone(raw: string): string {
   if (!raw?.trim()) return "";

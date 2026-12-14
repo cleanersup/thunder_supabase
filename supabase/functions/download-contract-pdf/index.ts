@@ -1,7 +1,7 @@
-import { encode as encodeBase64 } from "https://deno.land/std@0.190.0/encoding/base64.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.76.1";
 import * as Sentry from "npm:@sentry/deno";
+import { loadLogoForPdf } from "../_shared/pdfLogo.ts";
 
 const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -52,36 +52,6 @@ const COLOR_BLACK: [number, number, number] = [0, 0, 0];
 const COLOR_BODY: [number, number, number] = [85, 85, 85];
 const COLOR_MUTED: [number, number, number] = [120, 120, 120];
 const COLOR_LINE: [number, number, number] = [224, 224, 224];
-
-/**
- * Large logos (common as profile data URLs) make jsPDF addImage exceed edge worker CPU limits.
- * ~280k chars ≈ large base64 payload; PDF still renders without the logo.
- */
-const MAX_LOGO_DATA_URL_CHARS = 280_000;
-const MAX_LOGO_FETCH_BYTES = 400_000;
-
-/** Dashboard often stores logos as `data:image/...;base64,...` on `profiles.company_logo`; Edge must accept those too. */
-async function resolveLogoDataUrl(logoUrl: string | null | undefined): Promise<string | null> {
-  if (!logoUrl || typeof logoUrl !== "string") return null;
-  const trimmed = logoUrl.trim();
-  if (trimmed.startsWith("data:image/")) {
-    if (trimmed.length > MAX_LOGO_DATA_URL_CHARS) return null;
-    return trimmed;
-  }
-  if (!trimmed.startsWith("http")) return null;
-  try {
-    const res = await fetch(trimmed);
-    if (!res.ok) return null;
-    const buf = new Uint8Array(await res.arrayBuffer());
-    if (buf.length > MAX_LOGO_FETCH_BYTES) return null;
-    const b64 = encodeBase64(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
-    const ct = res.headers.get("content-type") || "image/png";
-    if (!ct.startsWith("image/")) return null;
-    return `data:${ct};base64,${b64}`;
-  } catch {
-    return null;
-  }
-}
 
 type TermBlock = { title: string; body: string };
 
@@ -150,7 +120,7 @@ async function generateContractPdfBytes(contract: Record<string, unknown>, profi
   const bottomLimit = pageHeight - footerReserve;
 
   const companyName = String(profile?.company_name || "Company Name");
-  const logoDataUrl = await resolveLogoDataUrl(profile?.company_logo as string | undefined);
+  const logo = await loadLogoForPdf(profile?.company_logo as string | undefined);
 
   /** Calendar date from DB: avoid UTC midnight shift (same idea as dashboard `formatDateOnly` / parseDateOnly). */
   const formatDate = (d: string | null | undefined) => {
@@ -206,12 +176,11 @@ async function generateContractPdfBytes(contract: Record<string, unknown>, profi
 
   // ── Page 1: Cover (centered) ───────────────────────────────────────────────
   let y = 36;
-  if (logoDataUrl) {
+  if (logo) {
     try {
       const w = 36;
       const xLogo = (pageWidth - w) / 2;
-      const imgFmt = /image\/jpe?g/i.test(logoDataUrl) ? "JPEG" : "PNG";
-      doc.addImage(logoDataUrl, imgFmt, xLogo, y, w, w, undefined, "FAST");
+      doc.addImage(logo.data, logo.format, xLogo, y, w, w, undefined, "FAST");
       y += w + 14;
     } catch {
       y += 4;

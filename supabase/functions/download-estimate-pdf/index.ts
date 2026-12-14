@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.76.1';
 import * as Sentry from "npm:@sentry/deno";
 import { drawInitialsLogo } from "../_shared/pdfInitialsLogo.ts";
+import { loadLogoForPdf } from "../_shared/pdfLogo.ts";
 
 /** jsPDF's built-in font throws on characters outside WinAnsi, which turns the download into an error page. */
 function installSafePdfText(doc: { text: (...args: any[]) => any }) {
@@ -344,28 +345,6 @@ async function generateCommercialProposalPDF(estimate: any, profile: any): Promi
 
 // Generate PDF using jsPDF
 // This function creates a PDF matching the email design exactly (without buttons)
-async function loadLogoForPdf(src: string | null | undefined): Promise<{ data: string; format: string } | null> {
-  if (!src) return null;
-  if (src.startsWith('data:image/png')) return { data: src, format: 'PNG' };
-  if (src.startsWith('data:image/jpeg') || src.startsWith('data:image/jpg')) return { data: src, format: 'JPEG' };
-  if (!src.startsWith('http')) return null;
-  try {
-    const res = await fetch(src);
-    if (!res.ok) return null;
-    const type = (res.headers.get('content-type') || '').toLowerCase();
-    const format = type.includes('png') ? 'PNG' : type.includes('jpeg') || type.includes('jpg') ? 'JPEG' : null;
-    if (!format) return null;
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    let binary = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) {
-      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    }
-    return { data: `data:${format === 'PNG' ? 'image/png' : 'image/jpeg'};base64,${btoa(binary)}`, format };
-  } catch {
-    return null;
-  }
-}
-
 function formatSheetPhone(raw: string): string {
   if (!raw?.trim()) return '';
   const digits = raw.replace(/\D/g, '');
