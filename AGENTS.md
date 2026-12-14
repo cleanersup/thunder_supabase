@@ -37,11 +37,13 @@ Customer document pages are not on this host:
 | Quick-quote email button | `send-quick-quote-email` | |
 | Quick-quote SMS | `send-quick-quote-sms` | Ignores a URL sent by the app |
 | Estimate SMS | `send-estimate-sms` | Pastes `estimateUrl` from the app. Change the app builder too |
-| Invoice PDF from email | `download-invoice-pdf` | Email already points here. Response must stay `inline` so the browser shows it |
+| Invoice PDF from email | `download-invoice-pdf` | Email already points here. Downloads the file, like estimates |
 | Invoice SMS | `send-invoice-sms` | Rewrites the app URL to `resolveInvoicePdfUrl` |
 | Invoice payment | `send-invoice-email` Pay button, `stripe-create-checkout`, `stripe-webhook`, `process-invoice-payment` | Do not replace Pay with the PDF |
 
 PDF responses that should display in the browser use `Content-Disposition: inline`. `attachment` forces a download.
+
+`download-estimate-pdf` and `download-invoice-pdf` download (`attachment`). A browser opening the link gets `_shared/pdfDownloadPage.ts` first, which loads instantly and requests the same URL with `download=1`, so the customer never sees a blank tab while the PDF builds. `fetch()` callers get the PDF directly.
 
 URL helpers and tests: `supabase/functions/_shared/resolveQuickQuoteViewUrl.ts` and `resolveQuickQuoteViewUrl.test.ts`. Run with `node --experimental-strip-types --test supabase/functions/_shared/resolveQuickQuoteViewUrl.test.ts`.
 

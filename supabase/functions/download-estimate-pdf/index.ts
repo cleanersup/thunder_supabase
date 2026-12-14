@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.76.1';
 import * as Sentry from "npm:@sentry/deno";
 import { drawInitialsLogo } from "../_shared/pdfInitialsLogo.ts";
 import { loadLogoForPdf } from "../_shared/pdfLogo.ts";
+import { pdfDownloadPageResponse, wantsDownloadPage } from "../_shared/pdfDownloadPage.ts";
 
 /** jsPDF's built-in font throws on characters outside WinAnsi, which turns the download into an error page. */
 function installSafePdfText(doc: { text: (...args: any[]) => any }) {
@@ -677,6 +678,13 @@ serve(async (req: Request): Promise<Response> => {
         );
       }
 
+      // Loads jsPDF into this worker while the page renders or the rows load.
+      import('https://esm.sh/jspdf@2.5.1').catch(() => {});
+
+      if (wantsDownloadPage(req, url)) {
+        return pdfDownloadPageResponse(url, corsHeaders);
+      }
+
       // Create Supabase client with service role key
       const supabase = createClient(
         Deno.env.get('SUPABASE_URL') ?? '',
@@ -684,53 +692,27 @@ serve(async (req: Request): Promise<Response> => {
       );
 
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token);
+      const byShareToken = (table: string) =>
+        supabase.from(table).select('*').eq('public_share_token', token).maybeSingle();
+      const byId = async (table: string) =>
+        isUuid ? await supabase.from(table).select('*').eq('id', token).maybeSingle() : { data: null, error: null };
 
-      // Fetch estimate by public_share_token or by ID (fallback for email links)
-      let estimate;
-      let estimateError;
+      // The token may be an estimate or a quick quote, by share token or id
+      // (email fallback). Estimates win when both match.
+      const [estimateByToken, estimateById, quoteByToken, quoteById] = await Promise.all([
+        byShareToken('estimates'),
+        byId('estimates'),
+        byShareToken('quick_quotes'),
+        byId('quick_quotes'),
+      ]);
 
-      const { data: estimateByToken, error: tokenError } = await supabase
-        .from('estimates')
-        .select('*')
-        .eq('public_share_token', token)
-        .maybeSingle();
-
-      if (tokenError) {
-        estimateError = tokenError;
-      } else if (estimateByToken) {
-        estimate = estimateByToken;
-        estimateError = null;
-      } else if (isUuid) {
-        const { data: estimateById, error: idError } = await supabase
-          .from('estimates')
-          .select('*')
-          .eq('id', token)
-          .maybeSingle();
-
-        estimate = estimateById;
-        estimateError = idError;
-      }
+      let estimate = estimateByToken.data ?? estimateById.data ?? null;
+      let estimateError = estimate ? null : (estimateByToken.error ?? estimateById.error);
 
       let isQuickQuote = false;
 
-      if (estimateError || !estimate) {
-        // Same public Download PDF URL as estimates: token may be a quick quote
-        // share token or id. Estimate lookup stays first so estimate emails are unchanged.
-        const { data: quoteByToken } = await supabase
-          .from('quick_quotes')
-          .select('*')
-          .eq('public_share_token', token)
-          .maybeSingle();
-
-        let quote = quoteByToken;
-        if (!quote && isUuid) {
-          const { data: quoteById } = await supabase
-            .from('quick_quotes')
-            .select('*')
-            .eq('id', token)
-            .maybeSingle();
-          quote = quoteById;
-        }
+      if (!estimate) {
+        const quote = quoteByToken.data ?? quoteById.data ?? null;
 
         if (quote) {
           isQuickQuote = true;

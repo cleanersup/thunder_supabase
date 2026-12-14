@@ -27,7 +27,7 @@ Customers of the cleaning company can get a magic link into the client portal.
 | `send-quick-quote-email` | Same idea for a quote. View opens the PDF. |
 | `send-quick-quote-sms` | Builds the quote link on the server and texts it |
 | `accept-estimate` / `accept-quick-quote` | Records that the customer accepted |
-| `download-estimate-pdf` | Builds the estimate or quote sheet and shows it in the browser |
+| `download-estimate-pdf` | Builds the estimate or quote sheet and downloads it. A link opened in a browser first shows a "Preparing your PDF…" page that starts the download |
 | `mark-viewed` | Records that the email was opened |
 
 The sheet uses the company profile and the estimate or quote: rooms or services, prices, discount, deposit, and balance. The footer is Thunder Pro.
@@ -39,7 +39,7 @@ The sheet uses the company profile and the estimate or quote: rooms or services,
 | `send-invoice-email` | Emails the invoice. Pay opens checkout. Download shows the PDF. A paid invoice can instead send a receipt. |
 | `send-invoice-sms` | Texts a link that opens the PDF |
 | `send-invoice-reminders` | Reminds the customer to pay. That link stays the payment page. |
-| `download-invoice-pdf` | Builds the invoice sheet (number, dates, title, tax, notes) and shows it in the browser |
+| `download-invoice-pdf` | Builds the invoice sheet (number, dates, title, tax, notes) and downloads it, through the same "Preparing your PDF…" page |
 | `stripe-create-checkout` | Starts card payment for a public invoice |
 | `stripe-webhook` | Marks the invoice paid when Stripe confirms it |
 | `process-invoice-payment` | Server-side payment completion |

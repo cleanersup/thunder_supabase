@@ -4,6 +4,7 @@ import * as Sentry from "npm:@sentry/deno";
 import { formatDateOnlyLong } from "../_shared/formatDateOnly.ts";
 import { drawInitialsLogo } from "../_shared/pdfInitialsLogo.ts";
 import { loadLogoForPdf } from "../_shared/pdfLogo.ts";
+import { pdfDownloadPageResponse, wantsDownloadPage } from "../_shared/pdfDownloadPage.ts";
 import { calculateInvoiceTotals } from "../_shared/invoiceCalculations.ts";
 
 const corsHeaders = {
@@ -307,25 +308,27 @@ serve(async (req: Request): Promise<Response> => {
         );
       }
 
+      // Loads jsPDF into this worker while the page renders or the rows load.
+      import('https://esm.sh/jspdf@2.5.1').catch(() => {});
+
+      if (wantsDownloadPage(req, url)) {
+        return pdfDownloadPageResponse(url, corsHeaders);
+      }
+
       const supabase = createClient(
         Deno.env.get('SUPABASE_URL') ?? '',
         Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
       );
 
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token);
-      let invoice = null;
-      let invoiceError = null;
-
-      if (isUuid) {
-        const byId = await supabase.from('invoices').select('*').eq('id', token).maybeSingle();
-        invoice = byId.data;
-        invoiceError = byId.error;
-      }
-      if (!invoice && !invoiceError) {
-        const byToken = await supabase.from('invoices').select('*').eq('payment_token', token).maybeSingle();
-        invoice = byToken.data;
-        invoiceError = byToken.error;
-      }
+      const [byId, byToken] = await Promise.all([
+        isUuid
+          ? supabase.from('invoices').select('*').eq('id', token).maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+        supabase.from('invoices').select('*').eq('payment_token', token).maybeSingle(),
+      ]);
+      const invoice = byId.data ?? byToken.data ?? null;
+      const invoiceError = invoice ? null : (byId.error ?? byToken.error);
 
       if (invoiceError || !invoice) {
         return new Response(
@@ -351,7 +354,9 @@ serve(async (req: Request): Promise<Response> => {
         status: 200,
         headers: {
           'Content-Type': 'application/pdf',
-          'Content-Disposition': `inline; filename="${filename}"`,
+          'Content-Length': String(pdfBytes.byteLength),
+          'Content-Disposition': `attachment; filename="${filename}"`,
+          'X-Content-Type-Options': 'nosniff',
           ...corsHeaders,
         },
       });

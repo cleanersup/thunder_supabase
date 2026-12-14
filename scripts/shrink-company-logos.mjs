@@ -12,7 +12,7 @@
  *   mkdir -p /tmp/logo-fix && cp scripts/shrink-company-logos.mjs /tmp/logo-fix/
  *   cd /tmp/logo-fix && npm i sharp
  *   export SUPABASE_URL=https://portal.thunderpro.co
- *   export SUPABASE_SERVICE_ROLE_KEY=...
+ *   export SUPABASE_SERVICE_ROLE_KEY=...    # SERVICE_ROLE_KEY from `supabase status -o env`, or the sb_secret_ key
  *   node shrink-company-logos.mjs           # dry run: lists what would change
  *   node shrink-company-logos.mjs --apply   # writes the smaller logos
  */
@@ -30,7 +30,10 @@ if (!url || !key) {
   process.exit(1);
 }
 
-const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+// `sb_secret_` keys are not JWTs: the gateway swaps them for one, and sending one as Bearer is rejected.
+const headers = key.startsWith("sb_")
+  ? { apikey: key, "Content-Type": "application/json" }
+  : { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
 
 async function fetchPage(offset) {
   const query = `select=user_id,company_name,company_logo&company_logo=not.is.null&order=user_id&limit=${PAGE_SIZE}&offset=${offset}`;
