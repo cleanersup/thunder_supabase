@@ -74,7 +74,7 @@ function normalizeEmployeeIds(raw: unknown): string[] {
 }
 
 function formatTime(timeStr: string | null): string {
-  if (!timeStr) return "Por confirmar";
+  if (!timeStr) return "";
   const [hours, minutes] = timeStr.split(":");
   const hour = parseInt(hours, 10);
   const ampm = hour >= 12 ? "PM" : "AM";
@@ -85,7 +85,7 @@ function formatTime(timeStr: string | null): string {
 function formatDate(dateStr: string, timezone = "America/New_York"): string {
   const [year, month, day] = dateStr.split("-").map(Number);
   const dateAtMidday = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
-  return new Intl.DateTimeFormat("es-US", {
+  return new Intl.DateTimeFormat("en-US", {
     weekday: "long",
     year: "numeric",
     month: "long",
@@ -194,22 +194,22 @@ function buildEmployeeReminderEmail(
   reminderType: ReminderType,
   timezone: string,
 ): { subject: string; html: string } {
-  const schedule = `${formatDate(job.scheduled_date, timezone)} a las ${formatTime(job.start_time)}`;
+  const schedule = `${formatDate(job.scheduled_date, timezone)}${job.start_time ? ` at ${formatTime(job.start_time)}` : ""}`;
   const address = formatAddress(job) || "N/A";
-  const clientName = job.client_name || "Cliente";
+  const clientName = job.client_name || "Client";
   const employeeName = `${employee.first_name} ${employee.last_name}`.trim();
-  const whenLabel = reminderType === "reminder_24h" ? "mañana" : "hoy";
+  const whenLabel = reminderType === "reminder_24h" ? "tomorrow" : "today";
 
   return {
-    subject: `Recordatorio de trabajo — ${whenLabel} — ${job.job_number || companyName}`,
+    subject: `Job reminder — ${whenLabel} — ${job.job_number || companyName}`,
     html: wrapEmail(
-      `Recordatorio de trabajo (${whenLabel})`,
+      `Job reminder (${whenLabel})`,
       `<p>Hi ${employeeName},</p>
-      <p>Tienes un trabajo asignado para <strong>${whenLabel}</strong>:</p>
-      <p><strong>Cliente:</strong> ${clientName}</p>
-      <p><strong>Fecha/Hora:</strong> ${schedule}</p>
-      <p><strong>Dirección:</strong> ${address}</p>
-      <p><strong>Servicio:</strong> ${job.service_type}</p>`,
+      <p>You have a job assigned for <strong>${whenLabel}</strong>:</p>
+      <p><strong>Client:</strong> ${clientName}</p>
+      <p><strong>Date/Time:</strong> ${schedule}</p>
+      <p><strong>Address:</strong> ${address}</p>
+      <p><strong>Service:</strong> ${job.service_type}</p>`,
     ),
   };
 }
@@ -321,7 +321,7 @@ async function processJobReminder(
     // Also push-notify assigned employees (best-effort; email is still the record of truth).
     try {
       const whenLabel = reminderType === "reminder_24h" ? "tomorrow" : "today";
-      const schedule = `${formatDate(job.scheduled_date, timezone)} at ${formatTime(job.start_time)}`;
+      const schedule = `${formatDate(job.scheduled_date, timezone)}${job.start_time ? ` at ${formatTime(job.start_time)}` : ""}`;
       await sendPushToEmployees(supabase, employeeIds, {
         title: `Job reminder (${whenLabel})`,
         body: `${job.job_number ? `Job ${job.job_number}` : "You have a job"} ${whenLabel}: ${schedule}.`,

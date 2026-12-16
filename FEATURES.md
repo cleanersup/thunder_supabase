@@ -217,7 +217,7 @@ The function skips `upcoming` → `today`, `today` → `missed`, and `upcoming` 
 | That day-before reminder | Owner | Email | {client}'s job is scheduled for tomorrow — {company}. Banner JOB REMINDER TOMORROW. Pending Deposit when the deposit is still unpaid | `send-job-reminders` |
 | About 1 hour before the start, checked every 5 minutes | Customer | Email | Your job is scheduled to start in one hour — {company}. Banner JOB REMINDER TODAY. Pay Deposit and Download PDF when the deposit is still unpaid | `send-job-reminders` |
 | That one-hour reminder | Owner | Email | {client}'s job is scheduled to start in one hour — {company}. Banner JOB REMINDER TODAY. Pending Deposit when the deposit is still unpaid | `send-job-reminders` |
-| Tomorrow reminder, and the one-hour reminder | Employee | Email | Recordatorio de trabajo — mañana/hoy — {number} | `send-job-reminders` |
+| Tomorrow reminder, and the one-hour reminder | Employee | Email | Job reminder — tomorrow/today — {number} | `send-job-reminders` |
 | Insert of a non-draft job that already has employees, or the employee list changes | Employee | Push, then email | You've been assigned a new job — {company} | `notify-job-employees` |
 | Date or start time changes on an active job | Employee | Push, then email | Job rescheduled — {number} | `notify-job-employees` |
 | Status becomes `cancelled` and employees are assigned | Employee | Push, then email | Job cancelled — {number} | `notify-job-employees` |
@@ -233,7 +233,7 @@ A job published for today (`draft` → `today`) uses the confirmation card. `upc
 
 The conversion email goes out when `estimates.job_id` or `walkthroughs.job_id` is set, while the job is still a draft. Publishing that job later still sends the confirmation email.
 
-The day-before reminder emails the owner and the customer at 9:00 UTC with the JOB REMINDER TOMORROW card. The today reminder is not based on when the job was created. It goes out about one hour before the scheduled start, checked every 5 minutes, with the JOB REMINDER TODAY card. A job with no start time is skipped. A deposit invoice that is not Paid shows Pending Deposit on the owner email, and Deposit plus Pay Deposit and Download PDF on the customer email. A paid deposit omits that line and those buttons. Employee reminders stay on the older Spanish template and go out at the same time as the owner and customer reminder. Other job mail is English.
+The day-before reminder emails the owner and the customer at 9:00 UTC with the JOB REMINDER TOMORROW card. The today reminder is not based on when the job was created. It goes out about one hour before the scheduled start, checked every 5 minutes, with the JOB REMINDER TODAY card. A job with no start time is skipped. A deposit invoice that is not Paid shows Pending Deposit on the owner email, and Deposit plus Pay Deposit and Download PDF on the customer email. A paid deposit omits that line and those buttons. Employee reminders use the same English wording and go out at the same time as the owner and customer reminder.
 
 Each send writes a line to the edge-runtime log starting with `[job-message]`. `origin` is `converted_estimate` when the job has `estimate_id`, `converted_walkthrough` when it has `walkthrough_id`, and `created` when the owner made the job directly. Filter with `docker logs supabase_edge_runtime_euydrdzayvjahstvmwoj 2>&1 | grep job-message`.
 
